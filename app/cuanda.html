@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CÚANDA — voo livre sobre a geografia</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #0e1420; }
+    #app { position: fixed; inset: 0; }
+    #app canvas { display: block; cursor: crosshair; }
+
+    .hud { font-family: system-ui, -apple-system, sans-serif; color: #efe9db; user-select: none; }
+
+    #hud-tl {
+      position: fixed; top: 14px; left: 16px; z-index: 10; pointer-events: none;
+      text-shadow: 0 1px 3px rgba(0,0,0,.6);
+    }
+    #hud-tl .t { font-size: 22px; font-weight: 800; letter-spacing: .3em; color: #f5efdf; }
+    #hud-tl .t span { color: #ffd94a; }
+    #hud-tl .s { font-size: 9px; letter-spacing: .18em; text-transform: uppercase; color: #c8cdd2; margin-top: 2px; }
+
+    #hud-bl {
+      position: fixed; left: 16px; bottom: 14px; z-index: 10; pointer-events: none;
+      font: 10px/1.6 ui-monospace, monospace; color: #dfe5ea;
+      background: rgba(10, 14, 18, 0.55); border: 1px solid rgba(255,255,255,.12);
+      border-radius: 4px; padding: 6px 10px; backdrop-filter: blur(3px);
+    }
+    #hud-speed { color: #9fb4c0; font-size: 9px; }
+
+    #panel {
+      position: fixed; top: 14px; right: 14px; z-index: 11; width: 252px;
+      max-height: calc(100vh - 28px); overflow-y: auto;
+      background: rgba(10, 13, 17, 0.72); backdrop-filter: blur(6px);
+      border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 5px;
+      color: #e8e2d4; padding: 10px 12px;
+    }
+    #panel.closed .body { display: none; }
+    #panel .head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    #panel .brand { font-size: 12px; font-weight: 800; letter-spacing: .22em; color: #f5efdf; }
+    #panel-toggle { background: transparent; border: 1px solid rgba(255,255,255,.2); color: #cfc8b8; border-radius: 3px; cursor: pointer; font-size: 11px; padding: 1px 8px; }
+    #panel .grp { font-size: 8.5px; letter-spacing: .24em; color: #ffd94a; margin: 8px 0 5px; text-transform: uppercase; border-top: 1px solid rgba(255, 217, 74, .18); padding-top: 8px; }
+    .leg-row { display: flex; align-items: center; gap: 7px; font-size: 10px; color: #d9d2c2; padding: 1.5px 2px; }
+    .chip { width: 14px; height: 10px; border-radius: 2px; border: 1px solid rgba(0,0,0,.55); flex: 0 0 auto; }
+    #panel .keys { font-size: 9.5px; color: #9aa8b2; line-height: 1.75; }
+    #panel .keys b { color: #e8e2d4; font-weight: 600; background: rgba(255,255,255,.08); border-radius: 3px; padding: 0 4px; }
+    #panel .row { display: flex; gap: 6px; margin-top: 8px; }
+    #panel button.act { flex: 1; background: rgba(255, 217, 74, .12); border: 1px solid rgba(255,217,74,.4); color: #ffd94a; border-radius: 4px; padding: 5px 6px; font: 10.5px system-ui; cursor: pointer; letter-spacing: .05em; }
+    #panel button.act:hover { background: rgba(255, 217, 74, .2); }
+    #hint {
+      position: fixed; left: 50%; bottom: 52px; transform: translateX(-50%); z-index: 10; pointer-events: none;
+      font: 11px system-ui; color: #f2ead8; background: rgba(10,13,17,.55); padding: 5px 12px; border-radius: 20px;
+      border: 1px solid rgba(255,255,255,.14); transition: opacity .6s; text-shadow: 0 1px 2px #000;
+    }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+
+  <div id="hud-tl" class="hud">
+    <div class="t">CÚ<span>ANDA</span></div>
+    <div class="s">voo livre · geografia v0 · 10 × 6 km ≈ 60 km²</div>
+  </div>
+
+  <div id="hud-bl" class="hud">
+    <div id="hud-coords">x — km · y — km · alt — m</div>
+    <div id="hud-speed">velocidade — m/s</div>
+  </div>
+
+  <div id="panel" class="hud">
+    <div class="head">
+      <div class="brand">CÚANDA · TERRA</div>
+      <button id="panel-toggle" title="recolher">—</button>
+    </div>
+    <div class="body">
+      <div class="grp">Território</div>
+      <div id="legend-items"></div>
+      <div class="grp">Câmara livre</div>
+      <div class="keys">
+        <b>Clique</b> na vista prende o rato · <b>Esc</b> liberta<br>
+        <b>W A S D</b> voar · <b>← ↑ ↓ →</b> idem<br>
+        <b>R</b>/<b>Espaço</b> subir · <b>F</b>/<b>Ctrl</b> descer<br>
+        <b>Shift</b> boost ×3.5 · <b>roda</b> velocidade<br>
+        <b>C</b> vista geral · <b>L</b> rótulos · <b>G</b> grelha 1 km
+      </div>
+      <div class="row">
+        <button class="act" id="btn-reset" onclick="window.resetView()">⌂ Vista geral</button>
+        <button class="act" id="btn-labels" onclick="window.toggleLabels()">Rótulos: ON</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="hint" class="hud">clica na vista para voar livre — Esc liberta o rato</div>
+
+  <script type="module" src="/src/cuanda/main.js"></script>
+  <script>
+    setTimeout(() => { const h = document.getElementById('hint'); if (h) h.style.opacity = '0' }, 6000)
+  </script>
+</body>
+</html>

@@ -1,0 +1,178 @@
+#!/usr/bin/env python3
+# CÚANDA — mapa territorial v1.1 (10 × 6 km ≈ 60 km²) — carta de decisão de design.
+# Ordem de pintura: papel → MAR → continente (recorte) → regiões clipadas à costa → baía = buraco no continente
+# → península/ilha/lagoa → linha de costa → estradas → grelha → labels/POIs → legenda.
+from PIL import Image, ImageDraw, ImageFont
+
+W, H = 2480, 1420
+MAP = (30, 78, 1970, H - 40)
+SX, SY = (MAP[2] - MAP[0]) / 10.0, (MAP[3] - MAP[1]) / 6.0
+def P(x, y): return (MAP[0] + x * SX, MAP[1] + y * SY)
+
+def poly(d, pts, fill=None, outline=None, width=2):
+    d.polygon([P(x, y) for x, y in pts], fill=fill, outline=outline)
+
+def line(d, pts, fill, width):
+    d.line([P(x, y) for x, y in pts], fill=fill, width=width, joint='curve')
+
+def dot(d, x, y, r, fill):
+    d.ellipse([P(x, y)[0]-r, P(x, y)[1]-r, P(x, y)[0]+r, P(x, y)[1]+r], fill=fill, outline='#101010', width=2)
+
+def text(d, x, y, s, font, fill, anchor='mm', stroke=2, sfill='#141414'):
+    d.text(P(x, y), s, font=font, fill=fill, anchor=anchor, stroke_width=stroke, stroke_fill=sfill)
+
+F = lambda n, s: ImageFont.truetype(f'/usr/share/fonts/truetype/dejavu/{n}', s)
+f_title, f_sub = F('DejaVuSans-Bold.ttf', 46), F('DejaVuSans.ttf', 17)
+f_region, f_small, f_poi = F('DejaVuSans-Bold.ttf', 20), F('DejaVuSans.ttf', 14), F('DejaVuSans-Bold.ttf', 15)
+f_water, f_leg_h, f_leg = F('DejaVuSans-Bold.ttf', 24), F('DejaVuSans-Bold.ttf', 16), F('DejaVuSans.ttf', 15)
+
+img = Image.new('RGB', (W, H), '#e8dfc9')
+d = ImageDraw.Draw(img, 'RGBA')
+
+# ── moldura e título ─────────────────────────────────────────────────────────
+d.rectangle([MAP[0]-14, MAP[1]-14, W-16, MAP[3]+14], outline='#2b2b2b', width=4)
+d.text((58, 6), 'CÚANDA', font=f_title, fill='#20160e')
+d.text((58, 50), 'carta territorial v1 · 10 × 6 km ≈ 60 km² · NÃO É GIS — DECISÃO DE DESIGN', font=f_sub, fill='#3c2f22')
+
+SEA, BAY, LAGOON = '#274b63', '#30587a', '#2a4f66'
+
+# ── 0) o MAR cobre tudo primeiro — a terra é quem se desenha por cima ───────
+d.rectangle([MAP[0], MAP[1], MAP[2], MAP[3]], fill=SEA)
+# baía: mancha interior um pouco mais clara (desenhada antes do continente, fica por baixo das regiões? não —
+# depois do continente, como pano de fundo da baía)
+
+# ── 1) continente (terra-base) ───────────────────────────────────────────────
+COAST = [(2.0,0),(2.55,0.7),(2.42,1.1),(3.2,1.35),(3.9,1.82),(4.28,2.42),(4.22,2.95),(3.82,3.5),(3.08,3.9),(2.62,4.24),(2.5,4.42),(2.66,4.8),(2.55,5.3),(2.3,6)]
+land_mask = Image.new('L', img.size, 0)
+md = ImageDraw.Draw(land_mask)
+md.polygon([P(x, y) for x, y in [(2.0,0),(10,0),(10,6),(2.3,6)] + COAST[::-1][1:]], fill=255)
+poly(d, [(2.0,0),(10,0),(10,6),(2.3,6)] + COAST[::-1][1:], fill='#8a6b45')
+
+# ── 2) regiões (cada uma recortada pela máscara do continente) ───────────────
+RG = [
+    ([(1.7,0.03),(3.85,0.03),(3.5,0.78),(2.6,1.0),(1.95,0.72),(1.66,0.42)],  '#9aa3a8', 'MIRAMONTE', 2.42, 0.3, '#241a10'),
+    ([(2.3,0.82),(3.0,1.02),(3.32,1.38),(2.95,1.68),(2.28,1.28)],             '#7d8a96', 'PORTO', 2.62, 1.14, '#f2f2f2'),
+    ([(2.4,1.1),(3.18,1.32),(3.92,1.8),(4.02,2.08),(3.3,1.88),(2.68,1.46),(2.34,1.3)], '#b8bfc6', 'MARGINAL NORTE · TORRES', 3.05, 1.6, '#f5f0e0'),
+    ([(3.88,1.82),(4.82,2.02),(4.7,2.9),(4.45,3.72),(3.35,3.82),(3.45,3.32),(3.88,2.82),(3.98,2.28)], '#d8cbb2', 'BAIXA', 4.5, 2.98, '#241a10'),
+    ([(3.8,0.03),(7.3,0.03),(7.28,0.72),(4.95,1.15),(3.5,0.72)],              '#a8834f', 'CAMANGU NORTE', 5.15, 0.42, '#f5ecd8'),
+    ([(4.9,1.2),(7.6,1.45),(7.75,2.5),(5.6,2.95),(4.62,2.4),(4.62,1.6)],      '#a8834f', 'CAMANGU (musseques)', 6.35, 1.95, '#f5ecd8'),
+    ([(4.82,2.4),(5.75,2.48),(5.85,3.42),(5.25,4.42),(4.6,4.28),(4.62,3.32),(4.72,2.46)], '#8f7350', 'KAZENGU', 5.3, 3.35, '#f5ecd8'),
+    ([(3.35,3.92),(5.5,3.6),(5.65,4.75),(3.65,4.78),(2.62,4.28)],             '#c2a05f', 'GOLFE NOVO', 4.32, 4.3, '#241a10'),
+    ([(5.5,3.55),(7.6,3.15),(8.7,3.6),(8.35,4.35),(6.2,4.68),(5.4,4.4)],      '#5f666e', 'RENGUELA · INDÚSTRIA', 6.95, 4.0, '#f2f2f2'),
+    ([(7.35,1.5),(10.0,1.35),(10.0,3.1),(8.62,3.2),(7.72,2.55)],              '#cfc39a', 'VIA NOVA', 8.9, 2.3, '#241a10'),
+    ([(8.6,3.68),(10.0,3.52),(10.0,4.88),(8.9,4.98),(8.3,4.38)],              '#d9d4c0', 'KILANDA (centralidade)', 9.02, 4.22, '#241a10'),
+    ([(2.6,5.35),(4.7,5.22),(5.6,6.0),(2.65,6.0),(2.5,5.62)],                 '#b98d6b', 'TALAMORA', 3.8, 5.62, '#241a10'),
+    ([(8.5,5.05),(10.0,5.0),(10.0,6.0),(8.3,6.0),(8.15,5.45)],                '#7c6a4a', 'BELASOMBRA', 9.1, 5.52, '#f5ecd8'),
+    ([(7.3,0.02),(10.0,0.02),(10.0,1.35),(9.0,1.2),(8.0,1.4),(7.3,0.78)],     '#55654a', 'MATA KALUNGA + SERRAS', 8.58, 0.72, '#f5ecd8'),
+]
+region_layer = Image.new('RGBA', img.size, (0, 0, 0, 0))
+rd = ImageDraw.Draw(region_layer)
+for pts, color, name, lx, ly, tc in RG:
+    rd.polygon([P(x, y) for x, y in pts], fill=color + 'd8')
+region_layer.putalpha(Image.composite(region_layer.getchannel('A'), Image.new('L', img.size, 0), land_mask))
+img.paste(region_layer, (0, 0), region_layer)
+
+# ── 3) baía (pano de fundo azul sobre o recorte do continente, por baixo das regiões? não —
+#          o continente já exclui a baía; basta pintar a baía como OCEANO no recorte e redesenhar marcas)
+# (a baía é simplesmente o "buraco" no continente — já está azul do passo 0)
+
+# ── 4) península do Mussolo (gancho para O) e ilha ───────────────────────────
+poly(d, [(2.56,4.5),(1.5,4.92),(1.12,5.42),(1.62,5.88),(2.52,5.38),(2.66,4.9)], fill='#e3d3a3', outline='#241a10')
+poly(d, [(1.9,1.62),(1.5,2.2),(1.34,2.9),(1.6,3.58),(1.9,3.32),(1.68,2.65),(1.98,2.0)], fill='#ddca8f', outline='#241a10')
+# lagoa do Mussolo: pequena mancha de água entre costa e gancho (o mar já a pinta; força cor própria)
+poly(d, [(2.5,4.55),(2.66,4.95),(2.5,5.6),(2.32,6.0),(1.6,6.0),(1.35,5.6),(1.75,5.08)], fill=LAGOON)
+
+# ── 5) linha de costa (traço limpo por cima) ─────────────────────────────────
+line(d, COAST, '#141414', 3)
+
+# ── 6) estradas principais ────────────────────────────────────────────────────
+ROAD, ROAD2, TRAIL = '#a8352c', '#cf6a2f', '#5d3d28'
+line(d, [(2.47,0.78),(2.42,1.1),(3.2,1.34),(3.88,1.8),(4.26,2.4),(4.2,2.95),(3.8,3.5),(3.08,3.9),(2.62,4.24),(2.5,4.72),(2.4,5.3),(2.22,6.0)], ROAD, 7)  # Marginal
+line(d, [(2.6,1.05),(3.0,1.28)], ROAD2, 4)                                                 # acesso Porto
+line(d, [(3.3,1.33),(4.4,1.68),(6.2,1.6),(7.9,1.75),(9.5,2.02)], ROAD, 6)                     # eixo Camangu
+line(d, [(4.72,2.5),(5.6,2.8),(6.9,3.22),(8.35,3.75)], ROAD, 6)                              # eixo Kazengu→Renguela
+line(d, [(4.32,3.85),(5.4,4.3),(6.8,4.5),(8.2,4.4),(9.8,4.55)], ROAD, 6)                       # via-expressa
+line(d, [(2.38,5.5),(2.28,5.8),(2.2,6.0)], ROAD2, 4)                                           # estrada do Mussolo
+line(d, [(6.05,1.12),(7.35,0.72),(8.5,0.9)], TRAIL, 4)                                          # trilho da Mata
+line(d, [(5.35,0.62),(5.3,1.6),(5.28,2.45),(5.15,3.15)], ROAD2, 4)                             # eixo N–S Camangu
+line(d, [(8.6,4.42),(8.85,5.1),(9.1,5.6)], ROAD2, 4)                                            # ramal Kilanda–Belasombra
+# ── 7) grelha de 1 km + números ──────────────────────────────────────────────
+for i in range(11):
+    x = MAP[0] + i * SX
+    d.line([(x, MAP[1]), (x, MAP[3])], fill=(255, 255, 255, 30), width=1)
+    if i < 10: d.text((x + 6, MAP[3] - 24), f'{i}', font=f_small, fill=(255,255,255,80))
+for j in range(7):
+    y = MAP[1] + j * SY
+    d.line([(MAP[0], y), (MAP[2], y)], fill=(255, 255, 255, 30), width=1)
+    if j < 6: d.text((MAP[0] + 6, y + 4), f'{j}', font=f_small, fill=(255,255,255,80))
+
+# ── 8) labels de regiões ─────────────────────────────────────────────────────
+for pts, color, name, lx, ly, tc in RG:
+    text(d, lx, ly, name, f_region, tc, stroke=2, sfill='#d8cbb2' if tc == '#241a10' else '#141414')
+text(d, 2.92, 2.42, 'baía de Cúanda', f_water, '#bcd8e8')
+text(d, 4.5, 3.28, 'centro histórico', f_small, '#241a10', stroke=2, sfill='#d8cbb2')
+text(d, 1.05, 2.62, 'ILHA DO SOL', f_poi, '#e9ddba', 'rt')
+text(d, 0.55, 1.45, 'mar', f_region, '#9db8c9')
+text(d, 1.62, 5.66, 'MUSSOLO', f_poi, '#2a1f10', stroke=2, sfill='#e3d3a3')
+text(d, 2.2, 5.72, 'lagoa', f_small, '#a8c4d4')
+
+# ── 9) POIs ──────────────────────────────────────────────────────────────────
+dot(d, 4.34, 3.34, 7, '#ffd94a');  text(d, 4.34, 3.5, 'BNC — a cúpula', f_poi, '#fff2b0', anchor='ma', sfill='#3a2a08')
+dot(d, 2.6, 4.22, 6, '#ff5f4a');  text(d, 2.6, 4.36, 'Fortaleza de São Matias', f_poi, '#ffd9c9', anchor='ma')
+dot(d, 4.44, 2.32, 6, '#f2f2f2');  text(d, 4.52, 2.18, 'Rodoviária Kinaxi', f_poi, '#f2f2f2', anchor='ls')
+dot(d, 4.4, 2.6, 5, '#ffe9b0');    text(d, 5.0, 2.44, 'Mercado Kinaxi', f_poi, '#ffe9b0', anchor='mm')
+dot(d, 8.55, 4.42, 5, '#d0ffd0'); text(d, 8.48, 4.62, 'Portão de Kilanda', f_poi, '#d0ffd0', anchor='mm')
+dot(d, 8.6, 0.68, 5, '#c0ffb0');  text(d, 8.6, 0.42, 'Miradouro da Mata Kalunga', f_poi, '#c0ffb0', anchor='mm')
+dot(d, 7.0, 3.9, 5, '#c8c8c8');   text(d, 7.0, 4.18, 'Distrito industrial', f_poi, '#c8c8c8', anchor='mm')
+dot(d, 1.5, 5.45, 5, '#ffd0a0'); text(d, 1.42, 5.02, 'Praia do Mussolo', f_poi, '#ffd9a8', anchor='mm')
+
+# ── 10) rosa dos ventos + escala ─────────────────────────────────────────────
+cx, cy, r = MAP[0] + 74, MAP[1] + 96, 38
+d.ellipse([cx - r, cy - r, cx + r, cy + r], outline='#f2e9d8', width=2)
+d.polygon([(cx, cy - r + 4), (cx - 8, cy + 7), (cx + 8, cy + 7)], fill='#f2e9d8')
+d.text((cx, cy + r + 15), 'N', font=f_poi, fill='#f2e9d8', anchor='mm', stroke_width=2, stroke_fill='#111')
+sb_y = MAP[3] - 48
+d.line([(MAP[0] + 20, sb_y), (MAP[0] + 20 + 2 * SX, sb_y)], fill='#f2e9d8', width=4)
+for i in range(3):
+    x = MAP[0] + 20 + i * SX
+    d.line([(x, sb_y - 8), (x, sb_y + 8)], fill='#f2e9d8', width=3)
+d.text((MAP[0] + 20 + SX, sb_y - 18), '2 km', font=f_small, fill='#f2e9d8', anchor='mm')
+
+# ── 11) legenda lateral ──────────────────────────────────────────────────────
+lx0 = 2010
+d.text((lx0, 88), 'TERRITÓRIO', font=f_leg_h, fill='#20160e')
+legend = [
+    (BAY, 'Água (mar · baía · lagoa) ≈ 12 km²'),
+    ('#b8bfc6', 'Marginal Norte — torres'),
+    ('#d8cbb2', 'Baixa — centro histórico'),
+    ('#9aa3a8', 'Miramonte — vivendas brancas'),
+    ('#7d8a96', 'Porto — contentores e petróleo'),
+    ('#a8834f', 'Camangu — musseques (N e E)'),
+    ('#8f7350', 'Kazengu — anel orgânico'),
+    ('#c2a05f', 'Golfe Novo — musseque denso'),
+    ('#5f666e', 'Renguela — indústria'),
+    ('#cfc39a', 'Via Nova — satélite este'),
+    ('#d9d4c0', 'Kilanda — centralidade planeada'),
+    ('#b98d6b', 'Talamora — litoral afluente'),
+    ('#e3d3a3', 'Mussolo — península e praia'),
+    ('#7c6a4a', 'Belasombra — colinas'),
+    ('#55654a', 'Mata Kalunga + serras (NE)'),
+]
+y = 118
+for color, t in legend:
+    d.rectangle([lx0, y, lx0 + 26, y + 17], fill=color, outline='#241a10')
+    d.text((lx0 + 36, y - 1), t, font=f_leg, fill='#241a10')
+    y += 32
+d.text((lx0, y + 14), 'EIXOS VIÁRIOS', font=f_leg_h, fill='#20160e')
+y += 40
+d.line([(lx0, y + 8), (lx0 + 40, y + 8)], fill=ROAD, width=7); d.text((lx0 + 52, y), 'Marginal / eixos principais', font=f_leg, fill='#241a10'); y += 28
+d.line([(lx0, y + 8), (lx0 + 40, y + 8)], fill=ROAD2, width=4); d.text((lx0 + 52, y), 'Acessos e ramais', font=f_leg, fill='#241a10'); y += 28
+d.line([(lx0, y + 8), (lx0 + 40, y + 8)], fill=TRAIL, width=4); d.text((lx0 + 52, y), 'Trilho da Mata (sem asfalto)', font=f_leg, fill='#241a10'); y += 42
+d.text((lx0, y + 10), 'POIs DE DECISÃO', font=f_leg_h, fill='#20160e')
+y += 40
+for t in ['★ BNC — a cúpula (ícone turístico)', 'Fortaleza de São Matias (poente)', 'Rodoviária Kinaxi (chegada, Fase 0)', 'Mercado Kinaxi (vida / horror)', 'Portão de Kilanda (fim da linha este)', 'Miradouro da Mata Kalunga (vista)']:
+    d.text((lx0, y), t, font=f_leg, fill='#241a10'); y += 24
+d.text((lx0, H - 128), 'Cúanda é Luanda comprimida:\nmesma baía, mesma ilha, mesma península,\nmesmos musseques — com nomes nossos.\n~60 km² · 10 × 6 km · v1 — rever em ciclo.', font=f_leg, fill='#241a10')
+
+img.save('/home/user/Nsambo/cuanda/docs/cuanda-mapa-v1.png', optimize=True)
+print('mapa v1.1 desenhado')
