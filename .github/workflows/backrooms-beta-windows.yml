@@ -7,8 +7,9 @@ on:
     # Backrooms adormecido durante o desenvolvimento do Cúanda: gatilho por caminhos
     # específicos do backrooms (o Cúanda — app/cuanda.html, app/src/cuanda/**,
     # app/vite.config.cuanda.js, .github/workflows/cuanda-beta-windows.yml — NÃO dispara).
+    # (o próprio ficheiro de workflow fica de fora — editar este ficheiro NÃO dispara o build;
+    #  dormante de verdade; reativar manualmente com workflow_dispatch)
     paths: [
-      '.github/workflows/backrooms-beta-windows.yml',
       'desktop/**',
       'desktop-tauri/**',
       'launcher/**',
