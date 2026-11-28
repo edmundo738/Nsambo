@@ -1,8 +1,8 @@
 // CÚANDA — voo livre sobre a geografia (blockout v0.3)
 // PSX modernizado: cores planas, low-poly, névoa, sem sombras. 1 unid = 1 m.
 import * as THREE from 'three'
-import { MAP_W, MAP_H, DISTRICTS, ROADS, POIS, COAST, PENINSULA, ISLAND, LAGOON, BUMPS,
-         mxToX, myToZ, xToMx, zToMy, coastXAt, pointInPoly, terrainHeight } from './geo.js'
+import { MAP_W, MAP_H, DISTRICTS, ROADS, POIS, PENINSULA, ISLAND, RIVERS,
+         mxToX, myToZ, xToMx, zToMy, pointInPoly, terrainHeight } from './geo.js'
 
 const tH = (mx, my) => terrainHeight(mx, my)
 const worldY = (x, z, off = 0) => tH(xToMx(x), zToMy(z)) + off
@@ -22,14 +22,14 @@ const scene = new THREE.Scene()
   const c = document.createElement('canvas'); c.width = 2; c.height = 512
   const g = c.getContext('2d')
   const grad = g.createLinearGradient(0, 0, 0, 512)
-  grad.addColorStop(0.0, '#4f6f8e'); grad.addColorStop(0.42, '#7fa0b5'); grad.addColorStop(0.75, '#b4c6cd'); grad.addColorStop(1.0, '#d6d3c6')
+  grad.addColorStop(0.0, '#4f6f8e'); grad.addColorStop(0.4, '#7fa0b5'); grad.addColorStop(0.72, '#b9c9cd'); grad.addColorStop(1.0, '#b9c9cd')   // horizonte = névoa (sem costura)
   g.fillStyle = grad; g.fillRect(0, 0, 2, 512)
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace
   scene.background = tex
 }
-scene.fog = new THREE.Fog(0xb9c9cd, 4200, 17500)
+scene.fog = new THREE.Fog(0xb9c9cd, 4500, 24000)
 
-const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 2, 26000)
+const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 2, 34000)
 const SPAWN = { pos: new THREE.Vector3(mxToX(1.6), 1750, myToZ(5.95)), look: new THREE.Vector3(mxToX(4.6), 20, myToZ(2.2)) }
 camera.position.copy(SPAWN.pos)
 camera.lookAt(SPAWN.look)
@@ -62,8 +62,7 @@ const hash = (i) => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return
     } else {
       col.copy(base)
       for (const d of DISTRICTS) if (pointInPoly(mx, my, d.pts)) col.setHex(d.color)
-      const dCoast = mx - coastXAt(my)
-      if (dCoast < 0.14) col.lerp(sand, (1 - Math.max(0, dCoast) / 0.14) * 0.72)
+      if (h < 6.5) col.lerp(sand, (1 - h / 6.5) * 0.78)   // faixa de praia em toda a costa da ilha
       col.multiplyScalar(0.9 + hash(i + 31) * 0.2)
     }
     colors[i * 3] = col.r; colors[i * 3 + 1] = col.g; colors[i * 3 + 2] = col.b
@@ -77,7 +76,7 @@ const hash = (i) => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return
 // ---------- água (mar + baía + lagoa) ----------
 let waterGeo, waterBase
 {
-  waterGeo = new THREE.PlaneGeometry(MAP_W, MAP_H, 56, 34)
+  waterGeo = new THREE.PlaneGeometry(160000, 120000, 30, 20)   // para além do plano de corte — a borda nunca aparece
   waterGeo.rotateX(-Math.PI / 2)
   waterBase = waterGeo.attributes.position.array.slice()
   const mat = new THREE.MeshPhongMaterial({ color: 0x274b63, transparent: true, opacity: 0.92, shininess: 110, specular: 0x9fc0d0, emissive: 0x0a1620 })
@@ -97,6 +96,32 @@ function extrudePoly(pts, topY, color) {
 }
 extrudePoly(PENINSULA, 4.6, 0xe3d3a3)
 extrudePoly(ISLAND, 5.4, 0xddca8f)
+
+// ---------- rios (fitas azul-escuras sobre o terreno) ----------
+for (const river of RIVERS) {
+  const c2d = river.pts.map(([mx, my]) => new THREE.Vector2(mxToX(mx), myToZ(my)))
+  const curve = new THREE.CatmullRomCurve3(c2d.map((v) => new THREE.Vector3(v.x, 0, v.y)), false, 'catmullrom', 0.4)
+  const N = Math.max(24, river.pts.length * 16)
+  const positions = []
+  const half = 5.5
+  for (let i = 0; i <= N; i++) {
+    const t = i / N
+    const p = curve.getPoint(t)
+    const tan = curve.getTangent(t); tan.y = 0; tan.normalize()
+    const nx = -tan.z, nz = tan.x
+    for (const sgn of [-1, 1]) {
+      const x = p.x + nx * half * sgn, z = p.z + nz * half * sgn
+      positions.push(x, Math.max(0, tH(xToMx(x), zToMy(z))) + 0.6, z)
+    }
+  }
+  const idx = []
+  for (let i = 0; i < N; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2) }
+  const geo = new THREE.BufferGeometry()
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  geo.setIndex(idx)
+  geo.computeVertexNormals()
+  scene.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: 0x2f5f7d, emissive: 0x0d2431, side: THREE.DoubleSide })))
+}
 
 // ---------- fronteiras dos bairros (linhas sobre o terreno) ----------
 {
@@ -199,7 +224,8 @@ for (const poi of POIS) {
   spr.position.set(mxToX(mx), Math.max(0, tH(mx, my)) + 42, myToZ(my))
   labelGroup.add(spr)
 }
-for (const [txt, mx, my] of [['mar', 1.0, 1.45], ['baía de Cúanda', 2.95, 2.42], ['lagoa', 2.2, 5.75]]) {
+for (const [txt, mx, my] of [['mar', 1.0, 1.45], ['baía de Cúanda', 2.95, 2.42], ['lagoa', 2.2, 5.5],
+                              ['Rio Tumbua', 8.32, 2.0], ['Rio Massamá', 3.28, 1.12]]) {
   const spr = makeLabel(txt, '#bcd8e8', 1.05)
   spr.position.set(mxToX(mx), 26, myToZ(my))
   labelGroup.add(spr)
