@@ -1,0 +1,10 @@
+{
+  "name": "nsambo-cuanda-desktop",
+  "productName": "CUANDA",
+  "version": "0.1.0-beta.1",
+  "private": true,
+  "description": "CÚANDA — voo livre sobre a geografia (shell Tauri)",
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.9.0"
+  }
+}

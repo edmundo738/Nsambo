@@ -47,3 +47,8 @@ app/tools/shot-preview.tmp.mjs
 # artefactos de distribuição (ficam só no Release/disco local)
 NSAMBO-THE-BACKROOMS-*-web.zip
 NSAMBO-THE-BACKROOMS-*-Windows-setup.exe
+
+# CÚANDA — build estático local (não commitar)
+app/dist-cuanda/
+CUANDA-0.1.0-beta-*.zip
+CUANDA-0.1.0-beta-*-Windows-setup.exe

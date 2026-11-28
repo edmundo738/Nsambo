@@ -1,0 +1,71 @@
+name: CÚANDA — Windows beta build (voo livre)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [arena/caa2461b-nsambo]
+    paths: ['.github/workflows/cuanda-beta-windows.yml', 'desktop-cuanda/**', 'app/cuanda.html', 'app/src/cuanda/**', 'app/vite.config.cuanda.js']
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build do viewer (Vite, estático)
+        working-directory: app
+        shell: pwsh
+        run: |
+          npm ci --no-audit --no-fund
+          npx vite build --config vite.config.cuanda.js
+
+      - name: Verifica o dist-cuanda
+        shell: pwsh
+        run: |
+          $required = @('app/dist-cuanda/cuanda.html')
+          $missing = $required | Where-Object { -not (Test-Path $_) }
+          if ($missing) { $missing | ForEach-Object { Write-Host "FALTA: $_" }; exit 1 }
+          Get-ChildItem app/dist-cuanda -Recurse | Select-Object -First 10 FullName
+          Write-Host 'dist-cuanda íntegro'
+
+      - name: Rust toolchain (Tauri)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache do cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop-cuanda/src-tauri
+
+      - name: Prepara Tauri CLI
+        working-directory: desktop-cuanda
+        shell: pwsh
+        run: npm ci --no-audit --no-fund
+
+      - name: Build do instalador .exe (Tauri + WebView2)
+        working-directory: desktop-cuanda
+        shell: pwsh
+        run: npx tauri build --bundles nsis --features custom-protocol
+
+      - name: Renomeia e prepara artefactos
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem desktop-cuanda/src-tauri/target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
+          Copy-Item $setup.FullName CUANDA-0.1.0-beta-Windows-setup.exe
+          Compress-Archive -Path app/dist-cuanda/* -DestinationPath CUANDA-0.1.0-beta-web.zip -Force
+          Write-Host 'artefactos prontos'
+
+      - name: Artefactos do build (SEM release — download nesta página do run)
+        uses: actions/upload-artifact@v4
+        with:
+          name: cuanda-0.1.0-beta
+          path: |
+            CUANDA-0.1.0-beta-Windows-setup.exe
+            CUANDA-0.1.0-beta-web.zip
+          retention-days: 30

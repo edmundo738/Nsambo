@@ -1,0 +1,31 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "CUANDA",
+  "version": "0.1.0-beta.1",
+  "identifier": "com.edmundo738.nsambo.cuanda",
+  "build": {
+    "frontendDist": "../../app/dist-cuanda"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "CÚANDA — voo livre (geografia)",
+        "width": 1440,
+        "height": 810,
+        "resizable": true,
+        "fullscreen": false
+      }
+    ],
+    "security": { "csp": null }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "nsis",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico"
+    ]
+  }
+}
