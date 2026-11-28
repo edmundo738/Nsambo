@@ -4,7 +4,35 @@ on:
   workflow_dispatch:
   push:
     branches: [arena/caa2461b-nsambo]
-    paths: ['.github/workflows/backrooms-beta-windows.yml', 'desktop/**', 'desktop-tauri/**', 'launcher/**', 'app/**', 'assets/**']
+    # Backrooms adormecido durante o desenvolvimento do Cúanda: gatilho por caminhos
+    # específicos do backrooms (o Cúanda — app/cuanda.html, app/src/cuanda/**,
+    # app/vite.config.cuanda.js, .github/workflows/cuanda-beta-windows.yml — NÃO dispara).
+    paths: [
+      '.github/workflows/backrooms-beta-windows.yml',
+      'desktop/**',
+      'desktop-tauri/**',
+      'launcher/**',
+      'multiplayer/**',
+      'app/backrooms.html',
+      'app/index.html',
+      'app/fase1.html',
+      'app/battery-preview.html',
+      'app/rig-align.html',
+      'app/skinned-reimport.html',
+      'app/package.json',
+      'app/package-lock.json',
+      'app/vite.config.js',
+      'app/vite.config.build.js',
+      'app/src/backrooms/**',
+      'app/src/bna/**',
+      'app/src/fase1/**',
+      'app/src/shared/**',
+      'app/src/rig-align/**',
+      'app/test/**',
+      'app/tools/**',
+      'app/docs/**',
+      'assets/**',
+    ]
 
 permissions:
   contents: write
