@@ -11,7 +11,7 @@ export default defineConfig({
     outDir: 'dist-cuanda',
     emptyOutDir: true,
     target: 'es2020',
-    rollupOptions: { input: resolve(__dirname, 'cuanda.html') }
+    rollupOptions: { input: { cuanda: resolve(__dirname, 'cuanda.html'), city: resolve(__dirname, 'city.html') } }
   },
   preview: { allowedHosts: true },   // preview do Arena (host *.e2b.app)
   plugins: [
